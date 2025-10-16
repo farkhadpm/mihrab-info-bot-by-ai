@@ -25,6 +25,7 @@ logging.basicConfig(
 )
 logger = logging.getLogger(__name__)
 
+# Исправленный URL (убран лишний пробел)
 TELEGRAM_API_URL = f"https://api.telegram.org/bot{TELEGRAM_BOT_TOKEN}"
 
 # Хранение chat_id подписчиков (временно в памяти)
@@ -33,6 +34,18 @@ subscribed_chats = set()
 # Глобальная переменная для отслеживания последнего обновления
 last_update_id = None
 
+# --- НОВАЯ ГЛОБАЛЬНАЯ ПЕРЕМЕННАЯ ---
+# Множество для хранения уникальных chat_id за время работы скрипта
+unique_users = set()
+# --- /НОВАЯ ГЛОБАЛЬНАЯ ПЕРЕМЕННАЯ ---
+
+def log_user_interaction(chat_id):
+    """Добавляет chat_id в множество уникальных пользователей и логирует их количество."""
+    if chat_id not in unique_users:
+        unique_users.add(chat_id)
+        logger.info(f"Новый уникальный пользователь (chat_id: {chat_id}). Всего уникальных пользователей с запуска: {len(unique_users)}")
+    else:
+        logger.info(f"Взаимодействие от известного пользователя (chat_id: {chat_id}). Всего уникальных пользователей с запуска: {len(unique_users)}")
 
 def get_updates(offset=None):
     """Получает обновления от Telegram."""
@@ -54,7 +67,6 @@ def get_updates(offset=None):
         logger.error(f"Ошибка при получении обновлений: {e}")
         return []
 
-
 def send_message(chat_id, text, reply_markup=None):
     """Отправляет сообщение пользователю."""
     url = f"{TELEGRAM_API_URL}/sendMessage"
@@ -74,7 +86,6 @@ def send_message(chat_id, text, reply_markup=None):
     except requests.exceptions.RequestException as e:
         logger.error(f"Ошибка при отправке сообщения: {e}")
 
-
 def handle_message(update):
     """Обрабатывает входящие сообщения."""
     global last_update_id
@@ -89,6 +100,9 @@ def handle_message(update):
     user_id = message["from"]["id"]
 
     logger.info(f"Получено сообщение от {user_id}: {text}")
+    # --- ВЫЗОВ НОВОЙ ФУНКЦИИ ---
+    log_user_interaction(chat_id)
+    # --- /ВЫЗОВ НОВОЙ ФУНКЦИИ ---
 
     if text == "/start":
         # КНОПКИ В ОДНОЙ СТРОКЕ
@@ -107,7 +121,6 @@ def handle_message(update):
     elif text == "/ayat": # Обработка новой команды /ayat
         send_daily_quote(chat_id)
 
-
 def handle_callback_query(update):
     """Обрабатывает нажатия на callback_query (если будут)."""
     global last_update_id
@@ -123,12 +136,9 @@ def handle_callback_query(update):
     # Отвечаем на callback_query, чтобы убрать "часики" у кнопки
     answer_callback_query(callback_id, "Обработка...")
 
-    # (Пока не используется, так как кнопки не inline)
-    # if data == "prayer_times":
-    #     send_prayer_times(chat_id)
-    # elif data == "daily_quote":
-    #     send_daily_quote(chat_id)
-
+    # --- ВЫЗОВ НОВОЙ ФУНКЦИИ ---
+    log_user_interaction(chat_id)
+    # --- /ВЫЗОВ НОВОЙ ФУНКЦИИ ---
 
 def handle_inline_keyboard_press(update):
     """Обрабатывает нажатия на обычную клавиатуру (кнопка с текстом)."""
@@ -145,11 +155,14 @@ def handle_inline_keyboard_press(update):
     chat_id = message["chat"]["id"]
     text = message["text"]
 
+    # --- ВЫЗОВ НОВОЙ ФУНКЦИИ ---
+    log_user_interaction(chat_id)
+    # --- /ВЫЗОВ НОВОЙ ФУНКЦИИ ---
+
     if text == "Время молитв":
         send_prayer_times(chat_id)
     elif text == "Аят дня": # Обработка нажатия новой кнопки
         send_daily_quote(chat_id)
-
 
 def send_prayer_times(chat_id):
     """Отправляет пользователю время молитв."""
@@ -174,7 +187,6 @@ def send_daily_quote(chat_id):
     else:
         send_message(chat_id, "Не удалось получить 'Аят дня'. Пожалуйста, попробуйте позже.")
 
-
 def answer_callback_query(callback_query_id, text=""):
     """Отвечает на callback_query."""
     url = f"{TELEGRAM_API_URL}/answerCallbackQuery"
@@ -192,7 +204,6 @@ def answer_callback_query(callback_query_id, text=""):
     except requests.exceptions.RequestException as e:
         logger.error(f"Ошибка при ответе на callback_query: {e}")
 
-
 def polling_loop():
     """Основной цикл получения обновлений."""
     global last_update_id
@@ -209,7 +220,6 @@ def polling_loop():
                 # Это нажатие на inline-кнопку (не используется в этой версии)
                 handle_callback_query(update)
         time.sleep(1) # Небольшая задержка, чтобы не перегружать CPU
-
 
 def prayer_notification_loop():
     """Цикл для проверки времени молитв и отправки уведомлений."""
@@ -243,7 +253,6 @@ def prayer_notification_loop():
 
         time.sleep(60) # Проверяем каждую минуту
 
-
 def main():
     """Запуск бота и циклов."""
     logger.info("Бот запускается...")
@@ -258,7 +267,6 @@ def main():
 
     # Ждем завершения polling_thread (что не произойдет, так как он бесконечный)
     polling_thread.join()
-
 
 if __name__ == '__main__':
     main()
